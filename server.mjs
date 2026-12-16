@@ -56,6 +56,19 @@ http.createServer(async (req,res) => {
         const safe={title:String(body.title||'').slice(0,100),subtitle:String(body.subtitle||'').slice(0,180),heroImage:String(body.heroImage||'').slice(0,500),headings:{},options:{}};
         for(const [key,value] of Object.entries(body.headings||{})) if(/^(builder|builderIntro|choicesIntro|roomsIntro|processTitle|howTitle|cat-(floors|walls|ceilings|lighting|doors|kitchen|bathroom|sanitary))$/.test(key)) safe.headings[key]=String(value||'').slice(0,120);
         for(const [key,value] of Object.entries(body.options||{})) if(/^[a-z]+-\d+$/.test(key)&&value&&typeof value==='object') safe.options[key]={name:String(value.name||'').slice(0,80),description:String(value.description||'').slice(0,120),image:String(value.image||'').slice(0,500)};
+
+        if(!Array.isArray(body.sections)||!body.sections.length) throw Error('لازم تضيف قسم واحد على الأقل');
+        const names=new Set(),ids=new Set();
+        safe.sections=body.sections.map(({id,name,sub,items})=>{
+          if(typeof id!=='string'||!/^[a-z][a-z0-9]{0,50}$/.test(id)||id in Object.prototype||ids.has(id)) throw Error('معرف القسم غير صالح');
+          if(typeof name!=='string'||!name.trim()||name.length>120||names.has(name.trim())) throw Error('اكتب اسم مختلف لكل قسم');
+          ids.add(id); names.add(name.trim());
+          if(!Array.isArray(items)||!items.length) throw Error('أضف اختيار في قسم '+name);
+          return {id,name:name.trim(),sub:String(sub||'').slice(0,180),items:items.map(([title,desc,img])=>{
+            if(typeof title!=='string'||!title.trim()||title.length>80) throw Error('راجع أسماء الاختيارات في '+name);
+            return [title.trim(),String(desc||'').slice(0,120),String(img||'').slice(0,500)];
+          })};
+        });
         await fs.writeFile(contentFile,JSON.stringify(safe,null,2));
         return send(res,200,JSON.stringify({ok:true}));
       }
